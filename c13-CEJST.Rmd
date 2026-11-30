@@ -1,0 +1,10 @@
+---
+title: "c13-CEJST"
+output: html_document
+---
+
+```{r EDA}
+filename <- "./data/2.0-communities.csv"
+df_data <- read.csv2(filename)
+df_data
+```
