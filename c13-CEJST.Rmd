@@ -13,7 +13,7 @@ library(tidyverse)
 
 ```{r EDA}
 filename <- "./data/2.0-communities.csv"
-df_data <- read.csv2(filename)
+df_data <- read_csv(filename)
 df_data
 glimpse(df_data)
 ```
