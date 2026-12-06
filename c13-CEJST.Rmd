@@ -9,6 +9,7 @@ output:
 
 ```{r setup}
 library(tidyverse)
+library(broom)
 ```
 
 ```{r EDA}
@@ -17,3 +18,139 @@ df_data <- read_csv(filename)
 df_data
 glimpse(df_data)
 ```
+
+## Karis EDA
+
+```{r}
+df_data %>% 
+  pull('Total threshold criteria exceeded') %>% 
+  unique()
+
+df_data %>%
+  pull('Total categories exceeded') %>%
+  unique()
+```
+
+```{r}
+df_data %>% 
+  ggplot(aes(`Total threshold criteria exceeded`)) +
+  geom_bar() +
+  scale_y_log10()
+
+df_data %>% 
+  ggplot(aes(`Total categories exceeded`)) +
+  geom_bar() +
+  scale_y_log10()
+```
+
+There's less than 100 communities exceeding all 8 categories. 
+
+```{r, fig.width=19, fig.height=19}
+df_criteria <-
+  df_data %>% 
+  select(
+    starts_with('Greater than'), 
+    -`Greater than or equal to the 90th percentile for share of the tract's land area that is covered by impervious surface or cropland as a percent`,
+    -`Greater than or equal to the 90th percentile for share of properties at risk of fire in 30 years`,
+    -`Greater than or equal to the 90th percentile for share of properties at risk of flood in 30 years`,
+    `Tract experienced historic underinvestment and remains low income`,
+    `There is at least one abandoned mine in this census tract and the tract is low income.`,
+    `There is at least one Formerly Used Defense Site (FUDS) in the tract and the tract is low income.`) %>% 
+  summarize(across(everything(), \(x) sum(x, na.rm = TRUE))) %>% 
+  pivot_longer(everything(), names_to = "criteria", values_to = "total") %>%
+  mutate(
+    criteria = str_remove(criteria, "^Greater than or equal to the 90th percentile for "),
+    criteria = str_remove(criteria, " and is low income\\?$")
+  )
+
+df_criteria
+  
+df_criteria %>%
+  mutate(criteria = str_wrap(criteria, width = 20)) %>%
+  ggplot(aes(reorder(criteria, total), total)) +
+  geom_col() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+green space appears to be missing as a column
+indoor plumbing percent/percentile is calculated, but there's no column representing if it's above 90th percentile or not
+
+Top 5 most common categories:
+- Linguistic isolation and low HS attainment
+- Diabetes and low income
+- At or below 100% federal poverty level and low HS attainment
+- Housing burden and low income
+- Unemployment and low HS attainment
+
+Which categories are most correlated with other categories? (ie when a community fulfills one category, they're more likely to fulfill other categories)
+
+```{r}
+df_criteria_and_totals <-
+  df_data %>% 
+  select(
+    starts_with('Greater than'), 
+    -`Greater than or equal to the 90th percentile for share of the tract's land area that is covered by impervious surface or cropland as a percent`,
+    -`Greater than or equal to the 90th percentile for share of properties at risk of fire in 30 years`,
+    -`Greater than or equal to the 90th percentile for share of properties at risk of flood in 30 years`,
+    `Tract experienced historic underinvestment and remains low income`,
+    `There is at least one abandoned mine in this census tract and the tract is low income.`,
+    `There is at least one Formerly Used Defense Site (FUDS) in the tract and the tract is low income.`,
+    `Total threshold criteria exceeded`,
+    `Total categories exceeded`) %>% 
+  filter(
+    `Total threshold criteria exceeded` > 0
+  )
+
+df_criteria_correlation <-
+  df_criteria_and_totals %>% 
+  mutate(
+    across(
+      -c(`Total threshold criteria exceeded`, `Total categories exceeded`),
+      ~ if_else(.x, `Total threshold criteria exceeded`, 0)
+    )
+  ) %>% 
+  select(-`Total threshold criteria exceeded`, -`Total categories exceeded`) %>% 
+  summarize(across(everything(), \(x) mean(x, na.rm = TRUE))) %>%
+  pivot_longer(everything(), names_to = "criteria", values_to = "total") %>%
+  mutate(
+    criteria = str_remove(criteria, "^Greater than or equal to the 90th percentile for "),
+    criteria = str_remove(criteria, " and is low income\\?$")
+  )
+
+df_category_correlation <-
+  df_criteria_and_totals %>% 
+  mutate(
+    across(
+      -c(`Total threshold criteria exceeded`, `Total categories exceeded`),
+      ~ if_else(.x, `Total categories exceeded`, 0)
+    )
+  ) %>% 
+  select(-`Total threshold criteria exceeded`, -`Total categories exceeded`) %>% 
+  summarize(across(everything(), \(x) mean(x, na.rm = TRUE))) %>%
+  pivot_longer(everything(), names_to = "criteria", values_to = "total") %>%
+  mutate(
+    criteria = str_remove(criteria, "^Greater than or equal to the 90th percentile for "),
+    criteria = str_remove(criteria, " and is low income\\?$")
+  )
+
+df_criteria_correlation
+df_category_correlation
+```
+
+```{r}
+df_data %>% 
+  ggplot(aes(`Percent age over 64`)) +
+  geom_bar()
+
+fit_criteria <-
+  glm(
+    formula = `Total threshold criteria exceeded` ~ `Percent Black or African American alone` + `Percent age over 64`,
+    data = df_data %>% 
+      mutate(`Total threshold criteria exceeded` = `Total threshold criteria exceeded` / 18),
+    family = "binomial"
+  )
+
+fit_criteria %>% tidy()
+```
+
+
