@@ -18,3 +18,67 @@ df_data <- read_csv(filename)
 df_data
 glimpse(df_data)
 ```
+On the model I've added some controls to what we are modeling. Although we're not tracking home value and poverty, I've added these because it's something that can also affect linguistic development and high school graduation rate that doesn't have anything to do with lead. I've added over 64 and under 10 as older generations didn't graduate high school as much and the younger generation hasn't had the chance to graduate high school yet.
+```{r model}
+df_model <- df_data %>%
+  rename(
+    tract = `Census tract 2010 ID`,
+    state = `State/Territory`,
+    pop = `Total population`,
+    pre1960 = `Percent pre-1960s housing (lead paint indicator)`,
+    no_hs = `Percent individuals age 25 or over with less than high school degree`,
+    literacy = `Linguistic isolation (percent)`,
+    poverty = `Adjusted percent of individuals below 200% Federal Poverty Line`,
+    home_value = `Median value ($) of owner-occupied housing units`,
+    under_10     = `Percent age under 10`,
+    over_64      = `Percent age over 64`,
+  ) %>%
+  filter(pop > 0) %>%
+  select(tract, state, pop, pre1960, no_hs, literacy, poverty, home_value, under_10, over_64) %>%
+  drop_na()
+
+nrow(df_model)
+  
+df_model %>%
+  ggplot(aes(pre1960, no_hs)) +
+  geom_point() +
+  geom_smooth()
+
+df_model %>%
+  ggplot(aes(pre1960, literacy)) +
+  geom_point() +
+  geom_smooth()
+
+cor(df_model$pre1960, df_model$no_hs)
+cor(df_model$pre1960, df_model$literacy)
+```
+If I'm reading these correctly, lead doesn't have a huge affect, it's mainly poverty that moves the needle on all of these.
+```{r highschool_attainment}
+hs_simple <- lm(no_hs ~ pre1960, data = df_model)
+
+hs_complex <- 
+  lm(
+    no_hs ~ pre1960 + poverty + literacy + log(home_value) + under_10 + over_64 + state, 
+    data = df_model
+  )
+#logarithm of the home value so that differences between the millions like 1 - 2 million carry less weight.
+tidy(hs_simple) %>%
+  filter(!str_starts(term, "state"))
+
+tidy(hs_complex) %>%
+  filter(!str_starts(term, "state"))
+```
+```{r literacy}
+li_simple <- lm(literacy ~ pre1960, data = df_model)
+
+li_complex <- 
+  lm(
+    literacy ~ pre1960 + poverty + no_hs + log(home_value) + under_10 + over_64 + state, 
+    data = df_model
+  )
+tidy(li_simple) %>%
+  filter(!str_starts(term, "state"))
+
+tidy(li_complex) %>%
+  filter(!str_starts(term, "state"))
+```
