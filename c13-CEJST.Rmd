@@ -101,6 +101,8 @@ df_criteria_and_totals <-
     `Total threshold criteria exceeded` > 0
   )
 
+# df_criteria_and_totals
+
 df_criteria_correlation <-
   df_criteria_and_totals %>% 
   mutate(
