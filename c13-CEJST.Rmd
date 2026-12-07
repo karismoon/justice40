@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 ---
 title: "c13-CEJST"
 author: "Karis and Trevor"
@@ -156,3 +157,109 @@ fit_criteria %>% tidy()
 ```
 
 
+=======
+---
+title: "c13-CEJST"
+author: "Karis and Trevor"
+date: 2026-11-30
+output:
+  github_document:
+    toc: true
+---
+
+```{r setup}
+library(tidyverse)
+```
+
+```{r EDA}
+filename <- "./data/2.0-communities.csv"
+df_data <- read_csv(filename)
+df_data
+glimpse(df_data)
+
+```
+```{r Trevor EDA}
+df_data%>%count(`Identified as disadvantaged in v1.0`)
+df_data %>% count(`Low life expectancy (percentile)`)
+df_data %>% count(`Greater than or equal to the 90th percentile for diabetes and is low income?`)
+df_data %>% count(`Greater than or equal to the 90th percentile for proximity to RMP sites and is low income?`)
+
+df_data%>%
+  group_by(`Identified as disadvantaged in v1.0`) %>%
+  summarize(people = sum(`Total population`, na.rm = TRUE))
+
+df_data %>%
+  group_by(`Low life expectancy (percentile)`) %>%
+  summarize(people = sum(`Total population`, na.rm = TRUE))
+
+df_data %>%
+  group_by(`Greater than or equal to the 90th percentile for diabetes and is low income?`) %>%
+  summarize(people = sum(`Total population`, na.rm = TRUE))
+
+df_data %>%
+  group_by(`Greater than or equal to the 90th percentile for proximity to RMP sites and is low income?`) %>%
+  summarize(people = sum(`Total population`, na.rm = TRUE))
+
+# Notes. Information about defense sites looks interesting, plumbing incidents? I'd be really intersted in doing something about lead paint
+```
+``` {r lead}
+df_lead <- df_data %>%
+  rename(
+    tract = `Census tract 2010 ID`,
+    state = `State/Territory`,
+    county = `County Name`,
+    pop = `Total population`,
+    disadvantaged = `Identified as disadvantaged`,
+    criteria_exceed = `Total threshold criteria exceeded`,
+    low_income = `Is low income?`,
+    over_64 = `Percent age over 64`,
+    lead_income = `Greater than or equal to the 90th percentile for lead paint, the median house value is less than 90th percentile and is low income?`,
+    pre1960_pct = `Percent pre-1960s housing (lead paint indicator) (percentile)`,
+    pre1960 = `Percent pre-1960s housing (lead paint indicator)`,
+    Energy_burden = `Energy burden`,
+    Energy_burden_pct = `Energy burden (percentile)`,
+    Build_loss = `Expected building loss rate (Natural Hazards Risk Index)`,
+    Build_loss_pct = `Expected building loss rate (Natural Hazards Risk Index) (percentile)`,
+    ag_loss = `Expected agricultural loss rate (Natural Hazards Risk Index)`,
+    ag_loss_pct = `Expected agricultural loss rate (Natural Hazards Risk Index) (percentile)`,
+    ag_income = `Greater than or equal to the 90th percentile for expected agriculture loss rate and is low income?`,
+    home_value = `Median value ($) of owner-occupied housing units`,
+    home_value_pct = `Median value ($) of owner-occupied housing units (percentile)`, 
+    
+  )
+
+summary(df_lead$pre1960)
+
+df_lead%>%
+  ggplot(aes(pre1960)) +
+  geom_histogram(bins = 50)
+
+df_lead %>% count(lead_income)
+
+summary(df_lead$pre1960_pct)   # if the max is about 1, use 0.9 below; if about 100, use 90
+cutoff <- 90
+
+df_lead %>%
+  summarize(
+    old_housing        = sum(pre1960_pct >= cutoff, na.rm = TRUE),
+    and_not_expensive  = sum(pre1960_pct >= cutoff & home_value_pct < cutoff, na.rm = TRUE),
+    and_low_income     = sum(pre1960_pct >= cutoff & home_value_pct < cutoff & low_income, na.rm = TRUE),
+    official_lead_income = sum(lead_income, na.rm = TRUE)
+  )
+
+df_lead %>%
+  group_by(lead_income) %>%
+  summarize(avg = mean(Energy_burden, na.rm = TRUE)) %>%
+  ggplot(aes(lead_income, avg)) +
+  geom_col()
+
+
+# Looks at the value of the home compared to the number of old houses in a tract. It also shows whether or not they are expensive, and low income or not.
+ggplot(df_lead, aes(x = pre1960, y = home_value, colour = lead_income)) +
+  geom_point(alpha = 0.2, size = 0.5) +
+  scale_y_log10(labels = scales::dollar)
+
+df_lead %>%
+  ggplot(aes(pre1960, ))
+```
+>>>>>>> Stashed changes
