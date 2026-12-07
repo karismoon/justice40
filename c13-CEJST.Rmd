@@ -1,7 +1,6 @@
-<<<<<<< Updated upstream
 ---
 title: "c13-CEJST"
-author: "Karis and Trevor"
+author: "Karis, Trevor, Khoi"
 date: 2026-11-30
 output:
   github_document:
@@ -157,27 +156,7 @@ fit_criteria %>% tidy()
 ```
 
 
-=======
----
-title: "c13-CEJST"
-author: "Karis and Trevor"
-date: 2026-11-30
-output:
-  github_document:
-    toc: true
----
-
-```{r setup}
-library(tidyverse)
-```
-
-```{r EDA}
-filename <- "./data/2.0-communities.csv"
-df_data <- read_csv(filename)
-df_data
-glimpse(df_data)
-
-```
+## Trevor
 ```{r Trevor EDA}
 df_data%>%count(`Identified as disadvantaged in v1.0`)
 df_data %>% count(`Low life expectancy (percentile)`)
@@ -262,4 +241,3 @@ ggplot(df_lead, aes(x = pre1960, y = home_value, colour = lead_income)) +
 df_lead %>%
   ggplot(aes(pre1960, ))
 ```
->>>>>>> Stashed changes
