@@ -241,3 +241,153 @@ ggplot(df_lead, aes(x = pre1960, y = home_value, colour = lead_income)) +
 df_lead %>%
   ggplot(aes(pre1960, ))
 ```
+
+## Khoi
+```{r EDA}
+filename <- "./data/2.0-communities.csv"
+df_data <- read_csv(filename, guess_max = 100000)
+
+df_data
+glimpse(df_data)
+dim(df_data)   # expect 74134 rows, 136 columns
+```
+```{r}
+## Column types
+df_data %>%
+  summarize(across(everything(), ~ class(.)[1])) %>%
+  pivot_longer(everything(), names_to = "column", values_to = "type") %>%
+  count(type)
+
+## Missing values, worst first
+df_data %>%
+  summarize(across(everything(), ~ sum(is.na(.)))) %>%
+  pivot_longer(everything(), names_to = "column", values_to = "n_missing") %>%
+  mutate(pct_missing = n_missing / nrow(df_data)) %>%
+  arrange(desc(n_missing)) %>%
+  print(n = 30)
+
+## Duplicate tracts?
+df_data %>% count(`Census tract 2010 ID`) %>% filter(n > 1)
+```
+```{r}
+df <-
+  df_data %>%
+  select(
+    tract = `Census tract 2010 ID`,
+    county = `County Name`,
+    state = `State/Territory`,
+    pct_black = `Percent Black or African American alone`,
+    pct_white = `Percent White`,
+    pct_hispanic = `Percent Hispanic or Latino`,
+    pct_asian = `Percent Asian`,
+    pct_native = `Percent American Indian / Alaska Native`,
+    population = `Total population`,
+    n_thresholds = `Total threshold criteria exceeded`,
+    n_categories = `Total categories exceeded`,
+    disadvantaged = `Identified as disadvantaged`,
+    low_income = `Is low income?`,
+    poverty_200 = `Percent of individuals below 200% Federal Poverty Line`,
+    unemployment = `Unemployment (percent)`,
+    no_hs = `Percent individuals age 25 or over with less than high school degree`,
+    pm25 = `PM2.5 in the air`,
+    diesel = `Diesel particulate matter exposure`,
+    traffic = `Traffic proximity and volume`,
+    energy_burden = `Energy burden`,
+    housing_burden = `Housing burden (percent)`,
+    flood_risk = `Share of properties at risk of flood in 30 years`,
+    fire_risk = `Share of properties at risk of fire in 30 years`,
+    asthma = `Current asthma among adults aged greater than or equal to 18 years`,
+    diabetes = `Diagnosed diabetes among adults aged greater than or equal to 18 years`,
+    heart_disease = `Coronary heart disease among adults aged greater than or equal to 18 years`,
+    life_expectancy = `Life expectancy (years)`,
+    median_house_value = `Median value ($) of owner-occupied housing units`,
+    lead_paint = `Percent pre-1960s housing (lead paint indicator)`
+  )
+
+summary(df)
+```
+```{r}
+## How many tracts are disadvantaged?
+df %>%
+  count(disadvantaged) %>%
+  mutate(pct = n / sum(n))
+
+## Tracts per state
+df %>% count(state, sort = TRUE) %>% print(n = 15)
+
+## Low income vs disadvantaged
+df %>%
+  count(low_income, disadvantaged) %>%
+  mutate(pct = n / sum(n))
+
+## Zero-population tracts (explains much of the missingness)
+df %>% summarize(n_zero_pop = sum(population == 0, na.rm = TRUE),
+                 n_na_pop = sum(is.na(population)))
+```
+```{r}
+df %>%
+  select(where(is.numeric), -tract) %>%
+  pivot_longer(everything(), names_to = "variable", values_to = "value") %>%
+  ggplot(aes(value)) +
+  geom_histogram(bins = 40) +
+  facet_wrap(~ variable, scales = "free") +
+  theme_minimal()
+
+df %>%
+  filter(population > 0) %>%
+  ggplot(aes(population)) +
+  geom_histogram(bins = 50) +
+  scale_x_log10() +
+  theme_minimal()
+```
+
+```{r}
+## Summary table
+df %>%
+  group_by(disadvantaged) %>%
+  summarize(across(
+    c(poverty_200, unemployment, no_hs, pm25, asthma, life_expectancy),
+    ~ mean(.x, na.rm = TRUE)
+  ))
+
+## Distributions side by side
+df %>%
+  pivot_longer(
+    c(poverty_200, unemployment, no_hs, pm25, asthma, life_expectancy),
+    names_to = "variable", values_to = "value"
+  ) %>%
+  ggplot(aes(disadvantaged, value)) +
+  geom_boxplot() +
+  facet_wrap(~ variable, scales = "free_y") +
+  theme_minimal()
+```
+```{r}
+cor_mat <-
+  df %>%
+  select(where(is.numeric), -tract) %>%
+  cor(use = "pairwise.complete.obs")
+
+cor_mat %>%
+  as_tibble(rownames = "var1") %>%
+  pivot_longer(-var1, names_to = "var2", values_to = "r") %>%
+  ggplot(aes(var1, var2, fill = r)) +
+  geom_tile() +
+  scale_fill_gradient2(limits = c(-1, 1)) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1))
+
+## Poverty vs life expectancy
+df %>%
+  ggplot(aes(poverty_200, life_expectancy)) +
+  geom_point(alpha = 0.05) +
+  geom_smooth() +
+  theme_minimal()
+
+## Race composition vs disadvantaged
+df %>%
+  pivot_longer(starts_with("pct_"), names_to = "group", values_to = "share") %>%
+  ggplot(aes(disadvantaged, share)) +
+  geom_boxplot() +
+  facet_wrap(~ group) +
+  theme_minimal()
+```
