@@ -1,0 +1,107 @@
+---
+title: "Top 10"
+author: "Karis, Trevor, Khoi"
+date: 2026-11-30
+output:
+  github_document:
+    toc: true
+---
+
+```{r setup}
+library(tidyverse)
+library(broom)
+```
+
+```{r import}
+filename <- "./data/2.0-communities.csv"
+df_data <- read_csv(filename)
+
+# Pick out the variables of interest
+
+df_top_10_criteria <- df_data %>%
+  rename(
+    tract = `Census tract 2010 ID`,
+    state = `State/Territory`,
+    pop = `Total population`,
+    
+    linguistic_isolation =  `Greater than or equal to the 90th percentile for households in linguistic isolation and has low HS attainment?`,
+    linguistic_isolation_percentile =  `Linguistic isolation (percent) (percentile)`,
+    
+    diabetes = `Greater than or equal to the 90th percentile for diabetes and is low income?`,
+    diabetes_percentile =  `Diagnosed diabetes among adults aged greater than or equal to 18 years (percentile)`,
+    
+    poverty = `Greater than or equal to the 90th percentile for households at or below 100% federal poverty level and has low HS attainment?`,
+    poverty_percentile = `Percent of individuals < 100% Federal Poverty Line (percentile)`,
+    
+    housing_burden =  `Greater than or equal to the 90th percentile for housing burden and is low income?`,
+    housing_burden_percentile = `Housing burden (percent) (percentile)`,
+    
+    unemployment =  `Greater than or equal to the 90th percentile for unemployment and has low HS attainment?`,
+    unemployment_percentile = `Unemployment (percent) (percentile)`,
+    
+    asthma =  `Greater than or equal to the 90th percentile for asthma and is low income?`,
+    asthma_percentile =  `Current asthma among adults aged greater than or equal to 18 years (percentile)`,
+    
+    low_income = `Greater than or equal to the 90th percentile for low median household income as a percent of area median income and has low HS attainment?`,
+    low_income_percentile =  `Low median household income as a percent of area median income (percentile)`,
+    
+    energy_burden =  `Greater than or equal to the 90th percentile for energy burden and is low income?`,
+    energy_burden_percentile = `Energy burden (percentile)`,
+    
+    life_expectancy =  `Greater than or equal to the 90th percentile for low life expectancy and is low income?`,
+    life_expectancy_percentile =  `Low life expectancy (percentile)`,
+    
+    heart_disease =  `Greater than or equal to the 90th percentile for heart disease and is low income?`,
+    heart_disease_percentile = `Coronary heart disease among adults aged greater than or equal to 18 years (percentile)`
+  ) %>%
+  filter(pop > 0) %>% 
+  select(
+    tract, state, pop, 
+    linguistic_isolation, linguistic_isolation_percentile,
+    diabetes, diabetes_percentile,
+    poverty, poverty_percentile,
+    housing_burden, housing_burden_percentile,
+    unemployment, unemployment_percentile,
+    asthma, asthma_percentile,
+    low_income, low_income_percentile,
+    energy_burden, energy_burden_percentile,
+    life_expectancy, life_expectancy_percentile,
+    heart_disease, heart_disease_percentile
+    ) %>% 
+  drop_na()
+
+glimpse(df_top_10_criteria)
+```
+
+Top 10 criteria:
+households in linguistic isolation and has low HS attainment?	
+diabetes	
+households at or below 100% federal poverty level and has low HS attainment?	
+housing burden	
+unemployment and has low HS attainment?	
+asthma	
+low median household income as a percent of area median income and has low HS attainment?	
+energy burden	
+low life expectancy	
+heart disease
+
+```{r}
+cor_mat <-
+  df_top_10_criteria %>%
+  select(where(is.numeric), -tract, -state) %>%
+  cor(use = "pairwise.complete.obs")
+
+cor_mat %>%
+  as_tibble(rownames = "var1") %>%
+  pivot_longer(-var1, names_to = "var2", values_to = "r") %>%
+  ggplot(aes(var1, var2, fill = r)) +
+  geom_tile() +
+  scale_fill_gradient2(limits = c(-1, 1)) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1))
+```
+
+Observations:
+- population has a negative correlation with every criteria = bigger counties are less likely to have any of these disadvantaged criteria
+- 
+
