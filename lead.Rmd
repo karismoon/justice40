@@ -1,5 +1,5 @@
 ---
-title: "c13-CEJST"
+title: "lead paint"
 author: "Karis, Trevor, Khoi"
 date: 2026-11-30
 output:
