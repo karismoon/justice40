@@ -82,3 +82,85 @@ tidy(li_simple) %>%
 tidy(li_complex) %>%
   filter(!str_starts(term, "state"))
 ```
+## Asthma and Diabetes
+```{r EDA}
+filename <- "./data/2.0-communities.csv"
+df_data <- read_csv(filename)
+df_data
+glimpse(df_data)
+```
+
+```{r model}
+df_model <- df_data %>%
+  rename(
+    tract = `Census tract 2010 ID`,
+    state = `State/Territory`,
+    pop = `Total population`,
+    asthma = `Current asthma among adults aged greater than or equal to 18 years`,
+    diabetes = `Diagnosed diabetes among adults aged greater than or equal to 18 years`,
+    pre1960 = `Percent pre-1960s housing (lead paint indicator)`,
+    low_income = `Is low income?`,
+    poverty = `Adjusted percent of individuals below 200% Federal Poverty Line`,
+    unemployment = `Unemployment (percent)`,
+    no_hs = `Percent individuals age 25 or over with less than high school degree`,
+    housing_burden = `Housing burden (percent)`,
+    energy_burden = `Energy burden`,
+    pm25 = `PM2.5 in the air`,
+    diesel = `Diesel particulate matter exposure`,
+    traffic = `Traffic proximity and volume`,
+    rmp = `Proximity to Risk Management Plan (RMP) facilities`,
+    haz_waste = `Proximity to hazardous waste sites`,
+    over_64 = `Percent age over 64`
+  ) %>%
+  filter(pop > 0) %>%
+  select(tract, state, pop, asthma, diabetes, pre1960, low_income, poverty,
+         unemployment, no_hs, housing_burden, energy_burden, pm25, diesel,
+         traffic, rmp, haz_waste, over_64) %>%
+  drop_na()
+
+nrow(df_model)
+
+df_model %>%
+  ggplot(aes(pre1960, asthma)) +
+  geom_point(alpha = 0.1) +
+  geom_smooth()
+
+df_model %>%
+  ggplot(aes(pre1960, diabetes)) +
+  geom_point(alpha = 0.1) +
+  geom_smooth()
+
+cor(df_model$pre1960, df_model$asthma)
+cor(df_model$pre1960, df_model$diabetes)
+```
+```{r asthma}
+asthma_simple <- lm(asthma ~ pre1960, data = df_model)
+
+asthma_complex <- 
+  lm(
+    asthma ~ pre1960 + low_income + poverty + unemployment + pm25 + diesel + traffic + housing_burden + rmp + haz_waste, 
+    data = df_model
+  )
+#logarithm of the home value so that differences between the millions like 1 - 2 million carry less weight.
+tidy(asthma_simple) %>%
+  filter(!str_starts(term, "state"))
+
+tidy(asthma_complex) %>%
+  filter(!str_starts(term, "state"))
+```
+
+```{r diabetes}
+diabetes_simple <- lm(diabetes ~ pre1960, data = df_model)
+
+diabetes_complex <- 
+  lm(
+    diabetes ~ pre1960 + low_income + poverty + unemployment + no_hs + energy_burden + housing_burden + pm25, 
+    data = df_model
+  )
+#logarithm of the home value so that differences between the millions like 1 - 2 million carry less weight.
+tidy(diabetes_simple) %>%
+  filter(!str_starts(term, "state"))
+
+tidy(diabetes_complex) %>%
+  filter(!str_starts(term, "state"))
+```
