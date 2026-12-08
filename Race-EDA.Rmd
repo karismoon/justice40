@@ -1,0 +1,52 @@
+---
+title: "Race-EDA"
+author: "Karis, Trevor, Khoi"
+date: 2026-12-08
+output:
+  github_document:
+    toc: true
+---
+
+```{r setup}
+library(tidyverse)
+library(broom)
+```
+
+```{r import}
+filename <- "./data/2.0-communities.csv"
+df_data <- read_csv(filename)
+df_data
+glimpse(df_data)
+```
+```{r race-data}
+df_race <- df_data %>%
+  rename(
+    pop = `Total population`,
+    state = `State/Territory`,
+    pop = `Total population`,
+    pre1960 = `Percent pre-1960s housing (lead paint indicator)`,
+    black = `Percent Black or African American alone`,
+    american_indian = `Percent American Indian / Alaska Native`,
+    asian = `Percent Asian`,
+    pi = `Percent Native Hawaiian or Pacific`,
+    multi = `Percent two or more races`,
+    white = `Percent White`,
+    hispanic = `Percent Hispanic or Latino`,
+    other = `Percent other races`,
+  ) %>%
+  filter(pop > 0)
+
+summary(df_race$black) #checking whether scale is 0-1 or 0-100. Scale is 0-1.
+```
+
+```{r Race-EDA}
+
+df_race %>%
+  ggplot(aes(black)) +
+  geom_histogram(bins = 50)
+
+df_race %>%
+  ggplot(aes(white)) +
+  geom_histogram(bins = 50)
+```
+
