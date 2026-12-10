@@ -1,0 +1,394 @@
+---
+title: "CEJST EDA"
+author: "Karis, Trevor, Khoi"
+date: 2026-11-30
+output:
+  github_document:
+    toc: true
+---
+
+```{r setup}
+library(tidyverse)
+library(broom)
+```
+
+```{r EDA}
+filename <- "./data/2.0-communities.csv"
+df_data <- read_csv(filename)
+df_data
+glimpse(df_data)
+```
+
+## Karis EDA
+
+```{r}
+df_data %>% 
+  pull('Total threshold criteria exceeded') %>% 
+  unique()
+
+df_data %>%
+  pull('Total categories exceeded') %>%
+  unique()
+```
+
+```{r}
+df_data %>% 
+  ggplot(aes(`Total threshold criteria exceeded`)) +
+  geom_bar() +
+  scale_y_log10()
+
+df_data %>% 
+  ggplot(aes(`Total categories exceeded`)) +
+  geom_bar() +
+  scale_y_log10()
+```
+
+There's less than 100 communities exceeding all 8 categories. 
+
+```{r, fig.width=19, fig.height=19}
+df_criteria <-
+  df_data %>% 
+  select(
+    starts_with('Greater than'), 
+    -`Greater than or equal to the 90th percentile for share of the tract's land area that is covered by impervious surface or cropland as a percent`,
+    -`Greater than or equal to the 90th percentile for share of properties at risk of fire in 30 years`,
+    -`Greater than or equal to the 90th percentile for share of properties at risk of flood in 30 years`,
+    `Tract experienced historic underinvestment and remains low income`,
+    `There is at least one abandoned mine in this census tract and the tract is low income.`,
+    `There is at least one Formerly Used Defense Site (FUDS) in the tract and the tract is low income.`) %>% 
+  summarize(across(everything(), \(x) sum(x, na.rm = TRUE))) %>% 
+  pivot_longer(everything(), names_to = "criteria", values_to = "total") %>%
+  mutate(
+    criteria = str_remove(criteria, "^Greater than or equal to the 90th percentile for "),
+    criteria = str_remove(criteria, " and is low income\\?$")
+  )
+
+df_criteria %>% 
+  arrange(desc(total))
+  
+df_criteria %>%
+  mutate(criteria = str_wrap(criteria, width = 20)) %>%
+  ggplot(aes(reorder(criteria, total), total)) +
+  geom_col() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+green space appears to be missing as a column
+indoor plumbing percent/percentile is calculated, but there's no column representing if it's above 90th percentile or not
+
+Top 5 most common categories:
+- Linguistic isolation and low HS attainment
+- Diabetes and low income
+- At or below 100% federal poverty level and low HS attainment
+- Housing burden and low income
+- Unemployment and low HS attainment
+
+Which categories are most correlated with other categories? (ie when a community fulfills one category, they're more likely to fulfill other categories)
+
+```{r}
+df_criteria_and_totals <-
+  df_data %>% 
+  select(
+    starts_with('Greater than'), 
+    -`Greater than or equal to the 90th percentile for share of the tract's land area that is covered by impervious surface or cropland as a percent`,
+    -`Greater than or equal to the 90th percentile for share of properties at risk of fire in 30 years`,
+    -`Greater than or equal to the 90th percentile for share of properties at risk of flood in 30 years`,
+    `Tract experienced historic underinvestment and remains low income`,
+    `There is at least one abandoned mine in this census tract and the tract is low income.`,
+    `There is at least one Formerly Used Defense Site (FUDS) in the tract and the tract is low income.`,
+    `Total threshold criteria exceeded`,
+    `Total categories exceeded`) %>% 
+  filter(
+    `Total threshold criteria exceeded` > 0
+  )
+
+# df_criteria_and_totals
+
+df_criteria_correlation <-
+  df_criteria_and_totals %>% 
+  mutate(
+    across(
+      -c(`Total threshold criteria exceeded`, `Total categories exceeded`),
+      ~ if_else(.x, `Total threshold criteria exceeded`, 0)
+    )
+  ) %>% 
+  select(-`Total threshold criteria exceeded`, -`Total categories exceeded`) %>% 
+  summarize(across(everything(), \(x) mean(x, na.rm = TRUE))) %>%
+  pivot_longer(everything(), names_to = "criteria", values_to = "total") %>%
+  mutate(
+    criteria = str_remove(criteria, "^Greater than or equal to the 90th percentile for "),
+    criteria = str_remove(criteria, " and is low income\\?$")
+  )
+
+df_category_correlation <-
+  df_criteria_and_totals %>% 
+  mutate(
+    across(
+      -c(`Total threshold criteria exceeded`, `Total categories exceeded`),
+      ~ if_else(.x, `Total categories exceeded`, 0)
+    )
+  ) %>% 
+  select(-`Total threshold criteria exceeded`, -`Total categories exceeded`) %>% 
+  summarize(across(everything(), \(x) mean(x, na.rm = TRUE))) %>%
+  pivot_longer(everything(), names_to = "criteria", values_to = "total") %>%
+  mutate(
+    criteria = str_remove(criteria, "^Greater than or equal to the 90th percentile for "),
+    criteria = str_remove(criteria, " and is low income\\?$")
+  )
+
+df_criteria_correlation
+df_category_correlation
+```
+
+```{r}
+df_data %>% 
+  ggplot(aes(`Percent age over 64`)) +
+  geom_bar()
+
+fit_criteria <-
+  glm(
+    formula = `Total threshold criteria exceeded` ~ `Percent Black or African American alone` + `Percent age over 64`,
+    data = df_data %>% 
+      mutate(`Total threshold criteria exceeded` = `Total threshold criteria exceeded` / 18),
+    family = "binomial"
+  )
+
+fit_criteria %>% tidy()
+```
+
+
+## Trevor
+```{r Trevor EDA}
+df_data%>%count(`Identified as disadvantaged in v1.0`)
+df_data %>% count(`Low life expectancy (percentile)`)
+df_data %>% count(`Greater than or equal to the 90th percentile for diabetes and is low income?`)
+df_data %>% count(`Greater than or equal to the 90th percentile for proximity to RMP sites and is low income?`)
+
+df_data%>%
+  group_by(`Identified as disadvantaged in v1.0`) %>%
+  summarize(people = sum(`Total population`, na.rm = TRUE))
+
+df_data %>%
+  group_by(`Low life expectancy (percentile)`) %>%
+  summarize(people = sum(`Total population`, na.rm = TRUE))
+
+df_data %>%
+  group_by(`Greater than or equal to the 90th percentile for diabetes and is low income?`) %>%
+  summarize(people = sum(`Total population`, na.rm = TRUE))
+
+df_data %>%
+  group_by(`Greater than or equal to the 90th percentile for proximity to RMP sites and is low income?`) %>%
+  summarize(people = sum(`Total population`, na.rm = TRUE))
+
+# Notes. Information about defense sites looks interesting, plumbing incidents? I'd be really intersted in doing something about lead paint
+```
+``` {r lead}
+df_lead <- df_data %>%
+  rename(
+    tract = `Census tract 2010 ID`,
+    state = `State/Territory`,
+    county = `County Name`,
+    pop = `Total population`,
+    disadvantaged = `Identified as disadvantaged`,
+    criteria_exceed = `Total threshold criteria exceeded`,
+    low_income = `Is low income?`,
+    over_64 = `Percent age over 64`,
+    lead_income = `Greater than or equal to the 90th percentile for lead paint, the median house value is less than 90th percentile and is low income?`,
+    pre1960_pct = `Percent pre-1960s housing (lead paint indicator) (percentile)`,
+    pre1960 = `Percent pre-1960s housing (lead paint indicator)`,
+    Energy_burden = `Energy burden`,
+    Energy_burden_pct = `Energy burden (percentile)`,
+    Build_loss = `Expected building loss rate (Natural Hazards Risk Index)`,
+    Build_loss_pct = `Expected building loss rate (Natural Hazards Risk Index) (percentile)`,
+    ag_loss = `Expected agricultural loss rate (Natural Hazards Risk Index)`,
+    ag_loss_pct = `Expected agricultural loss rate (Natural Hazards Risk Index) (percentile)`,
+    ag_income = `Greater than or equal to the 90th percentile for expected agriculture loss rate and is low income?`,
+    home_value = `Median value ($) of owner-occupied housing units`,
+    home_value_pct = `Median value ($) of owner-occupied housing units (percentile)`, 
+    
+  )
+
+summary(df_lead$pre1960)
+
+df_lead%>%
+  ggplot(aes(pre1960)) +
+  geom_histogram(bins = 50)
+
+df_lead %>% count(lead_income)
+
+summary(df_lead$pre1960_pct)   # if the max is about 1, use 0.9 below; if about 100, use 90
+cutoff <- 90
+
+df_lead %>%
+  summarize(
+    old_housing        = sum(pre1960_pct >= cutoff, na.rm = TRUE),
+    and_not_expensive  = sum(pre1960_pct >= cutoff & home_value_pct < cutoff, na.rm = TRUE),
+    and_low_income     = sum(pre1960_pct >= cutoff & home_value_pct < cutoff & low_income, na.rm = TRUE),
+    official_lead_income = sum(lead_income, na.rm = TRUE)
+  )
+
+df_lead %>%
+  group_by(lead_income) %>%
+  summarize(avg = mean(Energy_burden, na.rm = TRUE)) %>%
+  ggplot(aes(lead_income, avg)) +
+  geom_col()
+
+
+# Looks at the value of the home compared to the number of old houses in a tract. It also shows whether or not they are expensive, and low income or not.
+ggplot(df_lead, aes(x = pre1960, y = home_value, colour = lead_income)) +
+  geom_point(alpha = 0.2, size = 0.5) +
+  scale_y_log10(labels = scales::dollar)
+
+df_lead %>%
+  ggplot(aes(pre1960, ))
+```
+
+## Khoi
+```{r EDA}
+filename <- "./data/2.0-communities.csv"
+df_data <- read_csv(filename, guess_max = 100000)
+
+df_data
+glimpse(df_data)
+dim(df_data)   # expect 74134 rows, 136 columns
+```
+```{r}
+## Column types
+df_data %>%
+  summarize(across(everything(), ~ class(.)[1])) %>%
+  pivot_longer(everything(), names_to = "column", values_to = "type") %>%
+  count(type)
+
+## Missing values, worst first
+df_data %>%
+  summarize(across(everything(), ~ sum(is.na(.)))) %>%
+  pivot_longer(everything(), names_to = "column", values_to = "n_missing") %>%
+  mutate(pct_missing = n_missing / nrow(df_data)) %>%
+  arrange(desc(n_missing)) %>%
+  print(n = 30)
+
+## Duplicate tracts?
+df_data %>% count(`Census tract 2010 ID`) %>% filter(n > 1)
+```
+```{r}
+df <-
+  df_data %>%
+  select(
+    tract = `Census tract 2010 ID`,
+    county = `County Name`,
+    state = `State/Territory`,
+    pct_black = `Percent Black or African American alone`,
+    pct_white = `Percent White`,
+    pct_hispanic = `Percent Hispanic or Latino`,
+    pct_asian = `Percent Asian`,
+    pct_native = `Percent American Indian / Alaska Native`,
+    population = `Total population`,
+    n_thresholds = `Total threshold criteria exceeded`,
+    n_categories = `Total categories exceeded`,
+    disadvantaged = `Identified as disadvantaged`,
+    low_income = `Is low income?`,
+    poverty_200 = `Percent of individuals below 200% Federal Poverty Line`,
+    unemployment = `Unemployment (percent)`,
+    no_hs = `Percent individuals age 25 or over with less than high school degree`,
+    pm25 = `PM2.5 in the air`,
+    diesel = `Diesel particulate matter exposure`,
+    traffic = `Traffic proximity and volume`,
+    energy_burden = `Energy burden`,
+    housing_burden = `Housing burden (percent)`,
+    flood_risk = `Share of properties at risk of flood in 30 years`,
+    fire_risk = `Share of properties at risk of fire in 30 years`,
+    asthma = `Current asthma among adults aged greater than or equal to 18 years`,
+    diabetes = `Diagnosed diabetes among adults aged greater than or equal to 18 years`,
+    heart_disease = `Coronary heart disease among adults aged greater than or equal to 18 years`,
+    life_expectancy = `Life expectancy (years)`,
+    median_house_value = `Median value ($) of owner-occupied housing units`,
+    lead_paint = `Percent pre-1960s housing (lead paint indicator)`
+  )
+
+summary(df)
+```
+```{r}
+## How many tracts are disadvantaged?
+df %>%
+  count(disadvantaged) %>%
+  mutate(pct = n / sum(n))
+
+## Tracts per state
+df %>% count(state, sort = TRUE) %>% print(n = 15)
+
+## Low income vs disadvantaged
+df %>%
+  count(low_income, disadvantaged) %>%
+  mutate(pct = n / sum(n))
+
+## Zero-population tracts (explains much of the missingness)
+df %>% summarize(n_zero_pop = sum(population == 0, na.rm = TRUE),
+                 n_na_pop = sum(is.na(population)))
+```
+```{r}
+df %>%
+  select(where(is.numeric), -tract) %>%
+  pivot_longer(everything(), names_to = "variable", values_to = "value") %>%
+  ggplot(aes(value)) +
+  geom_histogram(bins = 40) +
+  facet_wrap(~ variable, scales = "free") +
+  theme_minimal()
+
+df %>%
+  filter(population > 0) %>%
+  ggplot(aes(population)) +
+  geom_histogram(bins = 50) +
+  scale_x_log10() +
+  theme_minimal()
+```
+
+```{r}
+## Summary table
+df %>%
+  group_by(disadvantaged) %>%
+  summarize(across(
+    c(poverty_200, unemployment, no_hs, pm25, asthma, life_expectancy),
+    ~ mean(.x, na.rm = TRUE)
+  ))
+
+## Distributions side by side
+df %>%
+  pivot_longer(
+    c(poverty_200, unemployment, no_hs, pm25, asthma, life_expectancy),
+    names_to = "variable", values_to = "value"
+  ) %>%
+  ggplot(aes(disadvantaged, value)) +
+  geom_boxplot() +
+  facet_wrap(~ variable, scales = "free_y") +
+  theme_minimal()
+```
+```{r}
+cor_mat <-
+  df %>%
+  select(where(is.numeric), -tract) %>%
+  cor(use = "pairwise.complete.obs")
+
+cor_mat %>%
+  as_tibble(rownames = "var1") %>%
+  pivot_longer(-var1, names_to = "var2", values_to = "r") %>%
+  ggplot(aes(var1, var2, fill = r)) +
+  geom_tile() +
+  scale_fill_gradient2(limits = c(-1, 1)) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1))
+
+## Poverty vs life expectancy
+df %>%
+  ggplot(aes(poverty_200, life_expectancy)) +
+  geom_point(alpha = 0.05) +
+  geom_smooth() +
+  theme_minimal()
+
+## Race composition vs disadvantaged
+df %>%
+  pivot_longer(starts_with("pct_"), names_to = "group", values_to = "share") %>%
+  ggplot(aes(disadvantaged, share)) +
+  geom_boxplot() +
+  facet_wrap(~ group) +
+  theme_minimal()
+```
