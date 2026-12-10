@@ -1,0 +1,48 @@
+---
+title: "Race-EDA"
+author: "Karis, Trevor, Khoi"
+date: 2026-12-08
+output:
+  github_document:
+    toc: true
+---
+
+```{r setup}
+library(tidyverse)
+library(broom)
+```
+
+```{r import}
+filename <- "./data/2.0-communities.csv"
+df_data <- read_csv(filename)
+df_data
+glimpse(df_data)
+```
+```{r organizing}
+df_diabetes <- df_data %>%
+  rename(
+    tract = `Census tract 2010 ID`,
+    black = `Percent Black or African American alone`,
+    aian = `Percent American Indian / Alaska Native`,
+    asian = `Percent Asian`,
+    pi = `Percent Native Hawaiian or Pacific`,
+    white = `Percent White`,
+    hispanic = `Percent Hispanic or Latino`,
+    under_10 = `Percent age under 10`,
+    ten_to_64 = `Percent age 10 to 64`,
+    over_64 = `Percent age over 64`,
+    disadvantaged = `Identified as disadvantaged`,
+    pop = `Total population`,
+    low_income = `Is low income?`,
+    value_of_owner = `Median value ($) of owner-occupied housing units`,
+    has_diabetes = `Greater than or equal to the 90th percentile for diabetes and is low income?`
+    )
+```
+
+``` {r race-diabetes}
+df_diabetes %>%
+  filter(!is.na(has_diabetes), !is.na(value_of_owner)) %>%
+  ggplot(aes(x = has_diabetes, y = value_of_owner)) +
+  geom_boxplot() +
+  scale_y_log10()
+```
