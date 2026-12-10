@@ -103,4 +103,107 @@ df <-
 
 summary(df)
 ```
+```{r}
+df_tribal <-
+  df_data %>%
+  select(
+    tract = `Census tract 2010 ID`,
+    state = `State/Territory`,
+    population = `Total population`,
+    disadvantaged = `Identified as disadvantaged`,
+    tribal_flag = `Identified as disadvantaged due to tribal overlap`,
+    tribal_pct = `Percent of the Census tract that is within Tribal areas`,
+    tribal_names = `Names of Tribal areas within Census tract`,
+    tribal_n_ak = `Number of Tribal areas within Census tract for Alaska`,
+    poverty_200 = `Percent of individuals below 200% Federal Poverty Line`,
+    unemployment = `Unemployment (percent)`,
+    life_expectancy = `Life expectancy (years)`
+  ) %>%
+  mutate(
+    in_tribal_data = !is.na(tribal_flag),
+    tribal_flag = replace_na(tribal_flag, FALSE)
+  )
+
+summary(df_tribal)
+```
+```{r}
+## Tracts that appear in the tribal data at all
+df_tribal %>% count(in_tribal_data) %>% mutate(pct = n / sum(n))
+
+## Tracts flagged disadvantaged *because of* tribal overlap
+df_tribal %>% count(tribal_flag)
+
+## Does the tribal flag ever occur outside disadvantaged tracts?
+df_tribal %>% count(tribal_flag, disadvantaged)
+```
+```{r}
+df_tribal %>%
+  filter(!is.na(tribal_pct)) %>%
+  summarize(
+    n = n(),
+    n_zero = sum(tribal_pct == 0),
+    n_partial = sum(tribal_pct > 0 & tribal_pct < 100),
+    n_full = sum(tribal_pct >= 100),
+    median = median(tribal_pct)
+  )
+
+df_tribal %>%
+  filter(!is.na(tribal_pct)) %>%
+  ggplot(aes(tribal_pct)) +
+  geom_histogram(bins = 40) +
+  theme_minimal() +
+  labs(x = "Percent of tract within Tribal areas", y = "Number of tracts")
+```
+```{r}
+df_tribal %>%
+  mutate(
+    overlap = case_when(
+      is.na(tribal_pct) | tribal_pct == 0 ~ "None",
+      tribal_pct < 50 ~ "Under 50%",
+      tribal_pct < 100 ~ "50-99%",
+      TRUE ~ "Entire tract"
+    ),
+    overlap = factor(overlap, levels = c("None", "Under 50%", "50-99%", "Entire tract"))
+  ) %>%
+  group_by(overlap) %>%
+  summarize(pct_disadvantaged = mean(disadvantaged), n = n()) %>%
+  ggplot(aes(overlap, pct_disadvantaged)) +
+  geom_col() +
+  theme_minimal() +
+  labs(x = "Tribal overlap", y = "Share of tracts that are disadvantaged")
+```
+```{r}
+df_tribal %>%
+  filter(!is.na(tribal_pct), tribal_pct > 0) %>%
+  count(state, sort = TRUE) %>%
+  print(n = 15)
+
+## Most common tribal areas
+df_tribal %>%
+  filter(!is.na(tribal_names)) %>%
+  separate_rows(tribal_names, sep = "; ") %>%
+  count(tribal_names, sort = TRUE) %>%
+  print(n = 10)
+```
+```{r}
+df_tribal %>%
+  mutate(group = case_when(
+    tribal_flag ~ "Disadvantaged due to tribal overlap",
+    disadvantaged ~ "Disadvantaged (other criteria)",
+    TRUE ~ "Not disadvantaged"
+  )) %>%
+  group_by(group) %>%
+  summarize(
+    n = n(),
+    mean_poverty = mean(poverty_200, na.rm = TRUE),
+    mean_unemployment = mean(unemployment, na.rm = TRUE),
+    mean_life_expectancy = mean(life_expectancy, na.rm = TRUE),
+    mean_population = mean(population, na.rm = TRUE)
+  )
+```
+
+
+
+
+
 
