@@ -52,7 +52,10 @@ df_top_10_criteria <- df_data %>%
     life_expectancy_percentile =  `Low life expectancy (percentile)`,
     
     heart_disease =  `Greater than or equal to the 90th percentile for heart disease and is low income?`,
-    heart_disease_percentile = `Coronary heart disease among adults aged greater than or equal to 18 years (percentile)`
+    heart_disease_percentile = `Coronary heart disease among adults aged greater than or equal to 18 years (percentile)`,
+    
+    total_criteria = `Total threshold criteria exceeded`,
+    total_categories = `Total categories exceeded`
   ) %>%
   filter(pop > 0) %>% 
   select(
@@ -66,7 +69,8 @@ df_top_10_criteria <- df_data %>%
     low_income, low_income_percentile,
     energy_burden, energy_burden_percentile,
     life_expectancy, life_expectancy_percentile,
-    heart_disease, heart_disease_percentile
+    heart_disease, heart_disease_percentile,
+    total_criteria, total_categories
     ) %>% 
   drop_na()
 
@@ -103,5 +107,126 @@ cor_mat %>%
 
 Observations:
 - population has a negative correlation with every criteria = bigger counties are less likely to have any of these disadvantaged criteria
-- 
+- poverty and low income have a high correlation (unsurprisingly)
+- expected: heart disease and diabetes, low income and housing burden
+- unexpected: energy burden and heart disease, asthma and energy burden
 
+```{r}
+df_top_10_criteria %>% 
+  select(!contains("_percentile"))
+
+df_criteria_correlation <-
+  df_top_10_criteria %>% 
+  filter(total_criteria > 0) %>% 
+  select(!contains("_percentile"), -tract, -state, -pop) %>%
+  mutate(
+    across(
+      -c(total_criteria, total_categories),
+      ~ if_else(.x, total_criteria, 0)
+    )
+  ) %>%
+  select(-total_criteria, -total_categories) %>%
+  summarize(across(everything(), \(x) mean(x, na.rm = TRUE))) %>%
+  pivot_longer(everything(), names_to = "criteria", values_to = "total")
+
+df_criteria_correlation %>% 
+  arrange(desc(total))
+```
+
+```{r}
+df_top_10_criteria %>% 
+  filter(diabetes == TRUE) %>% 
+  select(!contains("_percentile"), -tract, -state, -pop) %>%
+  summarize(
+    linguistic_isolation = sum(linguistic_isolation),
+    poverty = sum(poverty), 
+    housing_burden = sum(housing_burden), 
+    unemployment = sum(unemployment), 
+    asthma = sum(asthma), 
+    low_income = sum(low_income), 
+    energy_burden = sum(energy_burden), 
+    life_expectancy = sum(life_expectancy), 
+    heart_disease = sum(heart_disease)) %>% 
+  pivot_longer(everything(), names_to = "criteria", values_to = "total") %>% 
+  mutate(criteria = fct_reorder(criteria, total)) %>% 
+  ggplot(aes(criteria, total)) +
+  geom_col() +
+  coord_flip()
+```
+
+```{r}
+# top 10 variables: linguistic_isolation, diabetes, poverty, housing_burden, unemployment, asthma, low_income, energy_burden, life_expectancy, heart_disease
+
+linguistic_fit <- 
+  lm(
+    linguistic_isolation ~ diabetes + poverty + housing_burden + unemployment + asthma + low_income + energy_burden + life_expectancy + heart_disease,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+diabetes_fit <- 
+  lm(
+    diabetes ~ poverty + housing_burden + unemployment + asthma + low_income + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+poverty_fit <- 
+  lm(
+    poverty ~ diabetes + housing_burden + unemployment + asthma + low_income + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+housing_burden_fit <- 
+  lm(
+    housing_burden ~ diabetes + poverty + unemployment + asthma + low_income + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+unemployment_fit <- 
+  lm(
+    unemployment ~ diabetes + poverty + housing_burden + asthma + low_income + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+asthma_fit <- 
+  lm(
+    asthma ~ diabetes + poverty + housing_burden + unemployment + low_income + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+low_income_fit <- 
+  lm(
+    low_income ~ diabetes + poverty + housing_burden + unemployment + asthma + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+energy_burden_fit <- 
+  lm(
+    energy_burden ~ diabetes + poverty + housing_burden + unemployment + asthma + low_income + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+life_expectancy_fit <- 
+  lm(
+    life_expectancy ~ diabetes + poverty + housing_burden + unemployment + asthma + low_income + energy_burden + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+heart_disease_fit <- 
+  lm(
+    heart_disease ~ diabetes + poverty + housing_burden + unemployment + asthma + low_income + energy_burden + life_expectancy + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+linguistic_fit %>% arrange(desc(estimate))
+diabetes_fit %>% arrange(desc(estimate))
+poverty_fit %>% arrange(desc(estimate))
+housing_burden_fit %>% arrange(desc(estimate))
+unemployment_fit %>% arrange(desc(estimate))
+asthma_fit %>% arrange(desc(estimate))
+low_income_fit %>% arrange(desc(estimate))
+energy_burden_fit %>% arrange(desc(estimate))
+life_expectancy_fit %>% arrange(desc(estimate))
+heart_disease_fit %>% arrange(desc(estimate))
+```
+
+diabetes is a top three predictor for poverty, unemployment, energy burden, life expectancy, heart disease
