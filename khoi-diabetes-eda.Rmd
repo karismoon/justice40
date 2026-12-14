@@ -1,0 +1,142 @@
+---
+title: "khoi-diabetes-eda"
+output: html_document
+---
+
+bar plot by state
+
+```{r setup}
+library(tidyverse)
+```
+
+```{r EDA}
+filename <- "./data/2.0-communities.csv"
+df_data <- read_csv(filename, guess_max = 100000)
+
+df_data
+glimpse(df_data)
+dim(df_data)   # expect 74134 rows, 136 columns
+```
+
+```{r subset}
+df <-
+  df_data %>%
+  select(
+    tract = `Census tract 2010 ID`,
+    state = `State/Territory`,
+    population = `Total population`,
+    diabetes = `Diagnosed diabetes among adults aged greater than or equal to 18 years`
+  )
+
+summary(df)
+```
+
+
+```{r diabetes-prep}
+df_diab <-
+  df %>%
+  filter(population > 0, !is.na(diabetes)) %>%
+  mutate(diabetes_pct = diabetes / 100)   # rate per 10,000 -> percent
+
+## National population-weighted average, used as a reference line
+national_avg <- weighted.mean(df_diab$diabetes_pct, df_diab$population)
+national_avg
+
+## State summary (population-weighted, so larger tracts count more)
+df_state <-
+  df_diab %>%
+  group_by(state) %>%
+  summarize(
+    diabetes_pct = weighted.mean(diabetes_pct, population),
+    n_tracts = n(),
+    .groups = "drop"
+  )
+
+df_state %>% arrange(desc(diabetes_pct))
+```
+
+```{r missing}
+## Which states have missing diabetes values?
+df %>%
+  filter(population > 0) %>%
+  group_by(state) %>%
+  summarize(n_missing = sum(is.na(diabetes)), n = n()) %>%
+  filter(n_missing > 0) %>%
+  arrange(desc(n_missing))
+```
+
+# Bar plot by state
+
+```{r diabetes-state-bar, fig.height = 10, fig.width = 7}
+df_state %>%
+  ggplot(aes(reorder(state, diabetes_pct), diabetes_pct)) +
+  geom_col() +
+  geom_hline(yintercept = national_avg, linetype = "dashed") +
+  coord_flip() +
+  theme_minimal() +
+  labs(
+    x = NULL,
+    y = "Adults with diagnosed diabetes (%)",
+    title = "Diagnosed diabetes by state",
+    subtitle = "Population-weighted average of census tracts; dashed line = national average"
+  )
+```
+
+## Model
+
+```{r}
+df_ext <-
+  df_data %>%
+  select(
+    state = `State/Territory`,
+    population = `Total population`,
+    diabetes = `Diagnosed diabetes among adults aged greater than or equal to 18 years`,
+    disadvantaged = `Identified as disadvantaged`,
+    low_income = `Is low income?`,
+    poverty_200 = `Percent of individuals below 200% Federal Poverty Line`,
+    over_64 = `Percent age over 64`,
+    pct_black = `Percent Black or African American alone`,
+    pct_hispanic = `Percent Hispanic or Latino`,
+    no_hs = `Percent individuals age 25 or over with less than high school degree`,
+    unemployment = `Unemployment (percent)`,
+    housing_burden = `Housing burden (percent)`,
+    lead_paint = `Percent pre-1960s housing (lead paint indicator)`,
+    pm25 = `PM2.5 in the air`,
+    median_house_value = `Median value ($) of owner-occupied housing units`,
+    asthma = `Current asthma among adults aged greater than or equal to 18 years`,
+    heart_disease = `Coronary heart disease among adults aged greater than or equal to 18 years`,
+    life_expectancy = `Life expectancy (years)`
+  ) %>%
+  filter(population > 0, !is.na(diabetes)) %>%
+  mutate(diabetes_pct = diabetes / 100) %>%
+  select(-diabetes)
+
+nrow(df_ext)
+
+df_ext %>%
+  summarize(
+    mean = mean(diabetes_pct),
+    median = median(diabetes_pct),
+    sd = sd(diabetes_pct),
+    min = min(diabetes_pct),
+    max = max(diabetes_pct),
+    q25 = quantile(diabetes_pct, 0.25),
+    q75 = quantile(diabetes_pct, 0.75)
+  )
+```
+
+```{r}
+df_ext %>%
+  ggplot(aes(reorder(state, diabetes_pct, median), diabetes_pct)) +
+  geom_boxplot(outlier.alpha = 0.2) +
+  geom_hline(yintercept = national_avg, linetype = "dashed") +
+  coord_flip() +
+  theme_minimal() +
+  labs(
+    x = NULL,
+    y = "Adults with diagnosed diabetes (%)",
+    title = "Diabetes rate among tracts within each state"
+  )
+```
+
+
