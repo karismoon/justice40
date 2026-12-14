@@ -35,7 +35,9 @@ df_diabetes <- df_data %>%
     pop = `Total population`,
     low_income = `Is low income?`,
     value_of_owner = `Median value ($) of owner-occupied housing units`,
-    has_diabetes = `Greater than or equal to the 90th percentile for diabetes and is low income?`
+    has_diabetes = `Greater than or equal to the 90th percentile for diabetes and is low income?`,
+    ag_loss = `Expected agricultural loss rate (Natural Hazards Risk Index)`,
+    PM2_5 = `PM2.5 in the air`
     )
 ```
 
@@ -45,4 +47,14 @@ df_diabetes %>%
   ggplot(aes(x = has_diabetes, y = value_of_owner)) +
   geom_boxplot() +
   scale_y_log10()
+
+df_diabetes %>%
+  filter(!is.na(has_diabetes), !is.na(ag_loss)) %>%
+  ggplot(aes(x = has_diabetes, y = ag_loss)) +
+  geom_boxplot()
+
+df_diabetes %>%
+  filter(!is.na(has_diabetes), !is.na(PM2_5)) %>%
+  ggplot(aes(x = has_diabetes, y = PM2_5)) +
+  geom_boxplot()
 ```

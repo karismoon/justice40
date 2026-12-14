@@ -1,0 +1,127 @@
+---
+title: "Transportation-Diabetes"
+author: "Karis, Trevor, Khoi"
+date: 2026-12-08
+output:
+  github_document:
+    toc: true
+---
+
+```{r setup}
+library(tidyverse)
+library(broom)
+```
+
+```{r import}
+filename <- "./data/2.0-communities.csv"
+df_data <- read_csv(filename)
+df_data
+glimpse(df_data)
+```
+```{r trans-data}
+df_trans <- df_data %>%
+  rename(
+    state = `State/Territory`,
+    pop = `Total population`,
+    low_income = `Is low income?`,
+    n_criteria = `Total threshold criteria exceeded`,
+    poverty       = `Adjusted percent of individuals below 200% Federal Poverty Line`,
+    barriers_pct  = `DOT Travel Barriers Score (percentile)`,
+    barriers_flag = `Greater than or equal to the 90th percentile for DOT transit barriers and is low income?`,
+    traffic_pct   = `Traffic proximity and volume (percentile)`,
+    diabetes      = `Diagnosed diabetes among adults aged greater than or equal to 18 years`,
+    over_64       = `Percent age over 64`,
+    unemployment  = `Unemployment (percent)`
+  ) %>%
+  filter(pop > 0)
+
+sum(is.na(df_trans$barriers_pct))
+df_trans %>% 
+  filter(barriers_pct >= 90) %>%
+  count(state, sort = TRUE)
+```
+
+```{r burden}
+df_trans %>%
+  ggplot(aes(traffic_pct, barriers_pct)) +
+  geom_bin2d(bins = 40)
+
+cor(df_trans$traffic_pct, df_trans$barriers_pct, use = "complete.obs")
+df_trans %>%
+  summarize(high_traffic  = sum(traffic_pct >= 90, na.rm = TRUE),
+            high_barriers = sum(barriers_pct >= 90, na.rm = TRUE),
+            high_both     = sum(traffic_pct >= 90 & barriers_pct >= 90, na.rm = TRUE))
+
+df_trans %>% 
+  summarize(
+    high_barriers = sum(barriers_pct >= 90, na.rm = TRUE),
+    barriers_and_income = sum(barriers_pct >= 90 & low_income, na.rm = TRUE),
+    official_flag = sum(barriers_flag, na.rm = TRUE),
+    only_reason = sum(barriers_flag & n_criteria == 1, na.rm = TRUE)
+  )
+```
+```{r scaling}
+df_trans <- df_trans %>%
+  mutate(diabetes = diabetes / 100,   # 70–4420 to 0.7–44.2% of adults
+         poverty  = poverty * 100,    # 0–1 to 0–100
+         over_64  = over_64 * 100)    # 0–1 to 0–100
+```
+
+```{r diabetes_connection}
+
+summary(df_trans$diabetes)
+summary(df_trans$poverty)
+summary(df_trans$over_64)
+
+df_trans %>%
+  mutate(
+    barrier_group = cut(barriers_pct, c(0, 25, 50, 75, 90, 100))
+    ) %>%
+  group_by(barrier_group) %>%
+  summarize(avg_diabetes = mean(diabetes, na.rm = TRUE), tracts = n())
+
+model_trans <-
+  glm(
+    data = df_trans,
+    diabetes ~ barriers_pct + poverty + over_64 + state,
+    )
+tidy(model_trans) %>%
+  filter(!str_starts(term, "state"))
+
+```
+For every one percentile increase in travel barriers, there is a 0.011 percentage increase in the diabetic population for that track. This shows that transportation has a small affect on the diabetes. A one percent increase in poverty results in a .15 percentage increase in the diabetic population, and a one percent increase in people over the age of 64 results in a .17 percentage increase in the diabetic population.
+
+Since there are so many tracts, the standard error here is very small, which bodes well for us. 
+
+``` {r visual}
+df_trans %>%
+  filter(!is.na(barriers_pct), !is.na(diabetes), !is.na(poverty)) %>%
+  mutate(barrier_bin   = round(barriers_pct, -1), # Rounds to the nearest 10
+         poverty_group = cut_number(poverty, 3,
+                                labels = c("Low poverty", "Middle", "High poverty"))) %>% #Split into three groups
+  group_by(poverty_group, barrier_bin) %>%
+  summarize(avg_diabetes = mean(diabetes), .groups = "drop") %>%
+  ggplot(aes(barrier_bin, avg_diabetes, colour = poverty_group)) +
+  geom_line() +
+  geom_point() +
+  labs(x = "Travel barriers (percentile bin)",
+       y = "Average % of adults with diabetes",
+       colour = NULL,
+       title = "Diabetes rises with travel barriers at every poverty level")
+
+df_trans %>%
+  filter(!is.na(barriers_pct), !is.na(diabetes), !is.na(poverty)) %>%
+  mutate(barrier_bin   = round(barriers_pct, -1), # Rounds to the nearest 10
+         poverty_group = cut_number(poverty, 2,
+                                labels = c("Low poverty", "High poverty"))) %>% #Split into two groups
+  group_by(poverty_group, barrier_bin) %>%
+  summarize(avg_diabetes = mean(diabetes), .groups = "drop") %>%
+  ggplot(aes(barrier_bin, avg_diabetes, colour = poverty_group)) +
+  geom_line() +
+  geom_point() +
+  labs(x = "Travel barriers (percentile bin)",
+       y = "Average % of adults with diabetes",
+       colour = NULL,
+       title = "Diabetes rises with travel barriers at every poverty level")
+```
+
