@@ -17,6 +17,7 @@ filename <- "./data/2.0-communities.csv"
 df_data <- read_csv(filename)
 df_data
 glimpse(df_data)
+summary(df_data$`Diagnosed diabetes among adults aged greater than or equal to 18 years`)
 ```
 ```{r trans-data}
 df_trans <- df_data %>%
@@ -106,8 +107,9 @@ df_trans %>%
   geom_point() +
   labs(x = "Travel barriers (percentile bin)",
        y = "Average % of adults with diabetes",
-       colour = NULL,
-       title = "Diabetes rises with travel barriers at every poverty level")
+       color = NULL,
+       title = "Diabetes rises with travel barriers") +
+  theme_minimal()
 
 df_trans %>%
   filter(!is.na(barriers_pct), !is.na(diabetes), !is.na(poverty)) %>%
@@ -121,7 +123,8 @@ df_trans %>%
   geom_point() +
   labs(x = "Travel barriers (percentile bin)",
        y = "Average % of adults with diabetes",
-       colour = NULL,
-       title = "Diabetes rises with travel barriers at every poverty level")
+       color = NULL,
+       title = "Diabetes rises with travel barriers at every poverty level") +
+  theme_minimal()
 ```
 
