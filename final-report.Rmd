@@ -7,6 +7,24 @@ output:
     toc: true
 ---
 
+# Data
+Our data is from the Climate and Economic Justice Screening Tool (CEJST), which was created by the Council on Environmental Quality in December 2024 to determine disadvantaged census tracts in the US. Public access through the White House was discontinued on January 22, 2025, but independent groups took the data and made it available online again. It takes data from multiple different government sources, calculates the percentiles for each category of data, then uses the percentiles to determine if the tract is disadvantaged or not. There are eight different categories of criteria that determine if a census tract is disadvantaged, with varying numbers of criteria in each category. The criteria that we used in our report are:
+
+- Diabetes - from Population Level Analysis and Community EStimates (PLACES) data, a collaboration between the Centers for Disease Control and Prevention (CDC), the Robert Wood Johnson Foundation, and the CDC Foundation, which gets its data from analysis on American Community Survey (ACS) and Behavioral Risk Factor Surveillance System (BRFSS). These are both data collected from telephone surveys.
+- Transportation barriers - from the Department of Transportation (DOT)’s USDOT Transportation Disadvantaged Communities April 2022, which is built from the CDC Social Vulnerability Index, ACS, US Environmental Protection Agency (EPA) Smart Location Map, and the U.S. Department of Housing and Urban Development (HUD) Location Affordability Index.
+- Poverty - from the Census Bureau's American Community Survey (ACS). The measure is the share of people living at or below 100% of the federal poverty level. The ACS is a continuous survey of a sample of addresses, collected by internet and mail with telephone and in person follow up. It is used in the workforce development category, together with the education condition. For American Samoa, Guam, the Northern Mariana Islands, and the U.S. Virgin Islands, Decennial Census is used as the source instead.
+- Census data - from the U.S. Census Bureau's American Community Survey (ACS). CEJST uses it to identify and locate each tract by state and county, and to describe who lives there through race/ethnicity, age, and total population. The 2020 Decennial Census is used for the territories not covered by the ACS (American Samoa, Guam, the Northern Mariana Islands, and the U.S. Virgin Islands).
+- Low Median Income - from the Census Bureau's American Community Survey (ACS). It is the tract's median income divided by the median income of its metropolitan area, or of the state for rural tracts. A lower value means lower income relative to the surrounding area, so the tool reverses the percentiles.
+- Asthma - from CDC's PLACES data, which estimates rates for each census tract. It is based on the Behavioral Risk Factor Surveillance System (BRFSS), a telephone survey of adults, combined with Census population data in a statistical model. The measure is the share of people who say a health professional told them they have asthma and that they still have it, so it is self-reported.
+- Energy burden - from the Department of Energy's Low Income Energy Affordability Data (LEAD) Tool. The value is the average household's annual energy cost divided by average household income. It is a modeled estimate, built from ACS data on households plus energy use data from the Energy Information Administration, and not a direct measurement of each tract's energy bills. 
+- Life expectancy - from CDC's U.S. Small Area Life Expectancy Estimates Project (USALEEP). It is built from death records collected through state vital statistics systems and population counts from the Census Bureau, using statistical methods to produce estimates for small areas.
+- Unemployment - from the Census Bureau's American Community Survey (ACS). It is the number of unemployed people as a share of the labor force. 
+- Housing burden - from the Department of Housing and Urban Development's Comprehensive Housing Affordability Strategy (CHAS) data. CHAS is built from ACS survey data prepared for HUD. The measure is the share of households earning less than 80% of the area median family income that also spend more than 30% of their income on housing.
+- Heart disease - from the CDC’s PLACES data, with the BRFSS survey and modeling. The measure is the share of adults 18 and older who report ever being told by a health professional that they had angina or coronary heart disease, so it is self-reported.
+- Linguistic isolation - from the Census Bureau's American Community Survey (ACS). It is the share of households where no one over age 14 speaks English very well. 
+
+# EDA
+
 ```{r setup}
 library(tidyverse)
 library(broom)
@@ -18,7 +36,6 @@ df_data <- read_csv(filename)
 ```
 
 ```{r theme}
-## NOTE: No need to edit; feel free to re-use this code!
 theme_common <- function() {
   theme_minimal() %+replace%
   theme(
@@ -46,8 +63,6 @@ theme_common <- function() {
   )
 }
 ```
-
-
 
 ```{r, fig.width=19, fig.height=19}
 df_criteria <-
@@ -88,7 +103,27 @@ df_criteria %>%
   )
 ```
 
-```{r import}
+Here, we listed out all the criteria to get an intial understanding of what criteria there are. It was hard to sift through this, but the top ten were the following:
+- Households in linguistic isolation and has low HS attainment?
+- Diabetes
+- Household at or below 100% federal poverty level and has low HS attainment?
+- Housing burden
+- Unemployment and has low HS attainment
+- Asthma
+- Low median household income as a percent of area median income and has low HS attainment?
+- Energy burden
+- Low life expectancy
+- Heart Disease
+
+After that there was a steep fall-off.
+
+Most of the criteria are paired with having low income, so a tract is only considered disadvantaged if it meets that criteria along with being low income. To make the graph and list easier to read, we filtered out the part of the criteria about being low income. Some of the criteria are paired with having low high school attainment, so those dual criteria still show.
+
+From here, we decided to isolate the top 10 variables and find correlation between these variables in given tracts. Our question going forward was: Are there any unexpected interactions between the top 10 criteria for being disadvantaged?
+
+# Top 10 Analysis
+
+```{r}
 # Pick out the variables of interest
 
 df_top_10_criteria <- df_data %>%
@@ -167,10 +202,13 @@ cor_mat %>%
   )
 ```
 
-```{r}
-df_top_10_criteria %>% 
-  select(!contains("_percentile"))
+Observations:
+- Population has a negative correlation with every criteria. This means bigger counties are less likely to have any of these disadvantaged criteria.
+- Poverty and low income unsurprisingly have a high correlation.
+- Expected high correlations: heart disease and diabetes, low income and housing burden.
+- Unexpected high correlations: energy burden and heart disease, asthma and energy burden.
 
+```{r}
 df_criteria_correlation <-
   df_top_10_criteria %>% 
   filter(total_criteria > 0) %>% 
@@ -199,6 +237,10 @@ df_criteria_correlation %>%
     y = "Average total criteria exceeded"
   )
 ```
+
+This graph shows the average number of criteria for all the county tracts with a specific criteria. We were surprised to see that county tracts with diabetes have the highest average number of criteria so we decided to look further into diabetes to see if there were any interesting findings.
+
+## Diabetes
 
 ```{r}
 # top 10 variables: linguistic_isolation, diabetes, poverty, housing_burden, unemployment, asthma, low_income, energy_burden, life_expectancy, heart_disease
@@ -275,9 +317,18 @@ life_expectancy_fit %>% arrange(desc(estimate))
 heart_disease_fit %>% arrange(desc(estimate))
 ```
 
+To see if this average actually meant anything, we fitted models to show how much of an effect diabetes has on each criteria. Diabetes is a top three predictor for poverty, unemployment, energy burden, life expectancy, and heart disease.
+
+### State
 ```{r diabetes-prep}
 df_diab <-
-  df %>%
+  df_data %>%
+  select(
+    tract = `Census tract 2010 ID`,
+    state = `State/Territory`,
+    population = `Total population`,
+    diabetes = `Diagnosed diabetes among adults aged greater than or equal to 18 years`
+  ) %>%
   filter(population > 0, !is.na(diabetes)) %>%
   mutate(diabetes_pct = diabetes / 100)   # rate per 10000
 
@@ -298,6 +349,8 @@ df_state <-
 df_state %>% arrange(desc(diabetes_pct))
 ```
 
+This is looking at which states have the highest percentage of county tracts with diabetes. West Virginia, Missisippi, and Alabama have the highest percentages, all  around 13% of tracts with a high percentile of diabetes, and Vermont, Utah, and Colorado have the lowest, around 7%. 
+
 ```{r fig.height=10, fig.width=7}
 df_state %>%
   ggplot(aes(reorder(state, diabetes_pct), diabetes_pct)) +
@@ -317,6 +370,9 @@ df_state %>%
   )
 ```
 
+Here the percentage of tracts with diabetes are visualized and compared to the national average - many of the states have percentages above the national average.
+
+### Travel barriers
 ```{r diabetes_connection}
 
 df_trans <- df_data %>%
@@ -354,6 +410,8 @@ tidy(model_trans) %>%
   filter(!str_starts(term, "state"))
 ```
 
+Here we can see tested out some of the factors that might influence the likelihood of diabetes. We thought that transportation barriers might affect diabetes because people would have less access to hospitals, poverty has been shown to increase the likelihood of diabetes, and many older people have diabetes. We can see that none of them have a particularly high effect on the likelihood of the percentile of diabetes for a county tract being higher. 
+
 ``` {r visual}
 df_trans %>%
   filter(!is.na(barriers_pct), !is.na(diabetes), !is.na(poverty)) %>%
@@ -388,3 +446,26 @@ df_trans %>%
   theme_common()
 ```
 
+To see if the effect of travel barriers is dependent on poverty level, we tried splitting poverty level into different levels. Although percentile of travel barrier have more of an effect on tracts with higher poverty, we see that it affects every poverty level. 
+
+# Uncertainty
+How reputable is the source? How well-documented are their data-collection procedures? What potential errors might be in the data? What factors could contribute to missingness in the data?
+The CEJST dataset is built from the White House Council of Environmental Quality. Being a federal product gives credibility for the source, and the diabetes data specifically comes from CDC PLACES and BRFSS phone surveys across the US in disadvantaged communities. Given that the BRFSS surveys are done over the phone some data could be missing as people are not picking up their phone and declining the survey, as phone numbers are changed or lost, and in some areas not accessible.
+
+How were the data collected? Is it a random sample? A non-random sample? A full population?
+As mentioned above, the data is from CEJST but is archived by independent collation. We gathered our data from Public Environmental Data-Partners. The data is a census, meaning that it’s the full population. This means we don’t have to worry about uncertainty in our data. We might have to worry about collection error, but one of our assumptions is that there are no errors in the data collection.
+
+To the extent possible, report all estimates with confidence / prediction / tolerance intervals. If not possible, clearly explain why it is not possible to provide intervals and document what sources of uncertainty are not quantified.
+
+- Diabetes - From the CDC report on diabetes. 95% confidence interval. https://usdss.cdc.gov/diabetes/report.html)
+- Transportation barriers - from the Department of Transportation (DOT)’s USDOT Transportation Disadvantaged Communities April 2022. It is a composite index and only a national percentile so no confidence interval or margin of error is reported for it. Some of it carries over from the ACS survey meaning there is some sampling error. 
+- Poverty - From American Community Survey (ACS) 90% confidence interval (https://www.census.gov/content/dam/Census/library/publications/2018/acs/acs_general_handbook_2018_ch07.pdf)
+- Census data -  90% confidence interval
+- Low Median Income - 90% confidence interval
+- Asthma - From the CDC report on asthma through BRFSS. 95% confidence interval. (https://www.cdc.gov/asthma/brfss/02/current/current.pdf)
+- Energy burden - 90% confidence interval 
+- Life expectancy - 95% confidence interval  https://www.cdc.gov/nchs/data/series/sr_02/sr02_181.pdf
+- Unemployment - 90% confidence interval
+- Housing burden - 90% confidence interval
+- Heart disease - 95% confidence interval
+- Linguistic isolation - 90% confidence interval
