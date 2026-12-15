@@ -1,0 +1,295 @@
+---
+title: "Diabetes & Other Disadvantages"
+author: "Karis, Trevor, Khoi"
+date: 2026-11-30
+output:
+  github_document:
+    toc: true
+---
+
+```{r setup}
+library(tidyverse)
+library(broom)
+```
+
+```{r import}
+filename <- "./data/2.0-communities.csv"
+df_data <- read_csv(filename)
+```
+
+
+```{r, fig.width=19, fig.height=19}
+df_criteria <-
+  df_data %>% 
+  select(
+    starts_with('Greater than'), 
+    -`Greater than or equal to the 90th percentile for share of the tract's land area that is covered by impervious surface or cropland as a percent`,
+    -`Greater than or equal to the 90th percentile for share of properties at risk of fire in 30 years`,
+    -`Greater than or equal to the 90th percentile for share of properties at risk of flood in 30 years`,
+    `Tract experienced historic underinvestment and remains low income`,
+    `There is at least one abandoned mine in this census tract and the tract is low income.`,
+    `There is at least one Formerly Used Defense Site (FUDS) in the tract and the tract is low income.`) %>% 
+  summarize(across(everything(), \(x) sum(x, na.rm = TRUE))) %>% 
+  pivot_longer(everything(), names_to = "criteria", values_to = "total") %>%
+  mutate(
+    criteria = str_remove(criteria, "^Greater than or equal to the 90th percentile for "),
+    criteria = str_remove(criteria, " and is low income\\?$")
+  )
+
+df_criteria %>% 
+  arrange(desc(total))
+  
+df_criteria %>%
+  mutate(criteria = str_wrap(criteria, width = 20)) %>%
+  ggplot(aes(reorder(criteria, total), total)) +
+  geom_col() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  coord_flip()
+```
+
+```{r import}
+# Pick out the variables of interest
+
+df_top_10_criteria <- df_data %>%
+  rename(
+    tract = `Census tract 2010 ID`,
+    state = `State/Territory`,
+    pop = `Total population`,
+    
+    linguistic_isolation =  `Greater than or equal to the 90th percentile for households in linguistic isolation and has low HS attainment?`,
+    linguistic_isolation_percentile =  `Linguistic isolation (percent) (percentile)`,
+    
+    diabetes = `Greater than or equal to the 90th percentile for diabetes and is low income?`,
+    diabetes_percentile =  `Diagnosed diabetes among adults aged greater than or equal to 18 years (percentile)`,
+    
+    poverty = `Greater than or equal to the 90th percentile for households at or below 100% federal poverty level and has low HS attainment?`,
+    poverty_percentile = `Percent of individuals < 100% Federal Poverty Line (percentile)`,
+    
+    housing_burden =  `Greater than or equal to the 90th percentile for housing burden and is low income?`,
+    housing_burden_percentile = `Housing burden (percent) (percentile)`,
+    
+    unemployment =  `Greater than or equal to the 90th percentile for unemployment and has low HS attainment?`,
+    unemployment_percentile = `Unemployment (percent) (percentile)`,
+    
+    asthma =  `Greater than or equal to the 90th percentile for asthma and is low income?`,
+    asthma_percentile =  `Current asthma among adults aged greater than or equal to 18 years (percentile)`,
+    
+    low_income = `Greater than or equal to the 90th percentile for low median household income as a percent of area median income and has low HS attainment?`,
+    low_income_percentile =  `Low median household income as a percent of area median income (percentile)`,
+    
+    energy_burden =  `Greater than or equal to the 90th percentile for energy burden and is low income?`,
+    energy_burden_percentile = `Energy burden (percentile)`,
+    
+    life_expectancy =  `Greater than or equal to the 90th percentile for low life expectancy and is low income?`,
+    life_expectancy_percentile =  `Low life expectancy (percentile)`,
+    
+    heart_disease =  `Greater than or equal to the 90th percentile for heart disease and is low income?`,
+    heart_disease_percentile = `Coronary heart disease among adults aged greater than or equal to 18 years (percentile)`,
+    
+    total_criteria = `Total threshold criteria exceeded`,
+    total_categories = `Total categories exceeded`
+  ) %>%
+  filter(pop > 0) %>% 
+  select(
+    tract, state, pop, 
+    linguistic_isolation, linguistic_isolation_percentile,
+    diabetes, diabetes_percentile,
+    poverty, poverty_percentile,
+    housing_burden, housing_burden_percentile,
+    unemployment, unemployment_percentile,
+    asthma, asthma_percentile,
+    low_income, low_income_percentile,
+    energy_burden, energy_burden_percentile,
+    life_expectancy, life_expectancy_percentile,
+    heart_disease, heart_disease_percentile,
+    total_criteria, total_categories
+    ) %>% 
+  drop_na()
+
+cor_mat <-
+  df_top_10_criteria %>%
+  select(where(is.numeric), -tract, -state) %>%
+  cor(use = "pairwise.complete.obs")
+
+cor_mat %>%
+  as_tibble(rownames = "var1") %>%
+  pivot_longer(-var1, names_to = "var2", values_to = "r") %>%
+  ggplot(aes(var1, var2, fill = r)) +
+  geom_tile() +
+  scale_fill_gradient2(limits = c(-1, 1)) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1))
+```
+
+```{r}
+df_top_10_criteria %>% 
+  select(!contains("_percentile"))
+
+df_criteria_correlation <-
+  df_top_10_criteria %>% 
+  filter(total_criteria > 0) %>% 
+  select(!contains("_percentile"), -tract, -state, -pop) %>%
+  mutate(
+    across(
+      -c(total_criteria, total_categories),
+      ~ if_else(.x, total_criteria, 0)
+    )
+  ) %>%
+  select(-total_criteria, -total_categories) %>%
+  summarize(across(everything(), \(x) mean(x, na.rm = TRUE))) %>%
+  pivot_longer(everything(), names_to = "criteria", values_to = "total")
+
+df_criteria_correlation %>% 
+  arrange(desc(total))
+```
+
+```{r}
+# top 10 variables: linguistic_isolation, diabetes, poverty, housing_burden, unemployment, asthma, low_income, energy_burden, life_expectancy, heart_disease
+
+linguistic_fit <- 
+  lm(
+    linguistic_isolation ~ diabetes + poverty + housing_burden + unemployment + asthma + low_income + energy_burden + life_expectancy + heart_disease,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+diabetes_fit <- 
+  lm(
+    diabetes ~ poverty + housing_burden + unemployment + asthma + low_income + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+poverty_fit <- 
+  lm(
+    poverty ~ diabetes + housing_burden + unemployment + asthma + low_income + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+housing_burden_fit <- 
+  lm(
+    housing_burden ~ diabetes + poverty + unemployment + asthma + low_income + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+unemployment_fit <- 
+  lm(
+    unemployment ~ diabetes + poverty + housing_burden + asthma + low_income + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+asthma_fit <- 
+  lm(
+    asthma ~ diabetes + poverty + housing_burden + unemployment + low_income + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+low_income_fit <- 
+  lm(
+    low_income ~ diabetes + poverty + housing_burden + unemployment + asthma + energy_burden + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+energy_burden_fit <- 
+  lm(
+    energy_burden ~ diabetes + poverty + housing_burden + unemployment + asthma + low_income + life_expectancy + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+life_expectancy_fit <- 
+  lm(
+    life_expectancy ~ diabetes + poverty + housing_burden + unemployment + asthma + low_income + energy_burden + heart_disease + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+heart_disease_fit <- 
+  lm(
+    heart_disease ~ diabetes + poverty + housing_burden + unemployment + asthma + low_income + energy_burden + life_expectancy + linguistic_isolation,
+    data = df_top_10_criteria
+  ) %>% tidy()
+
+linguistic_fit %>% arrange(desc(estimate))
+diabetes_fit %>% arrange(desc(estimate))
+poverty_fit %>% arrange(desc(estimate))
+housing_burden_fit %>% arrange(desc(estimate))
+unemployment_fit %>% arrange(desc(estimate))
+asthma_fit %>% arrange(desc(estimate))
+low_income_fit %>% arrange(desc(estimate))
+energy_burden_fit %>% arrange(desc(estimate))
+life_expectancy_fit %>% arrange(desc(estimate))
+heart_disease_fit %>% arrange(desc(estimate))
+```
+
+```{r diabetes-prep}
+df_diab <-
+  df %>%
+  filter(population > 0, !is.na(diabetes)) %>%
+  mutate(diabetes_pct = diabetes / 100)   # rate per 10,000 -> percent
+
+## National population-weighted average, used as a reference line
+national_avg <- weighted.mean(df_diab$diabetes_pct, df_diab$population)
+national_avg
+
+## State summary (population-weighted, so larger tracts count more)
+df_state <-
+  df_diab %>%
+  group_by(state) %>%
+  summarize(
+    diabetes_pct = weighted.mean(diabetes_pct, population),
+    n_tracts = n(),
+    .groups = "drop"
+  )
+
+df_state %>% arrange(desc(diabetes_pct))
+```
+
+```{r diabetes-state-bar, fig.height = 10, fig.width = 7}
+df_state %>%
+  ggplot(aes(reorder(state, diabetes_pct), diabetes_pct)) +
+  geom_col() +
+  geom_hline(yintercept = national_avg, linetype = "dashed") +
+  coord_flip() +
+  theme_minimal() +
+  labs(
+    x = NULL,
+    y = "Adults with diagnosed diabetes (%)",
+    title = "Diagnosed diabetes by state",
+    subtitle = "Population-weighted average of census tracts; dashed line = national average"
+  )
+```
+
+```{r diabetes_connection}
+
+df_trans <- df_data %>%
+  rename(
+    state = `State/Territory`,
+    pop = `Total population`,
+    low_income = `Is low income?`,
+    n_criteria = `Total threshold criteria exceeded`,
+    poverty       = `Adjusted percent of individuals below 200% Federal Poverty Line`,
+    barriers_pct  = `DOT Travel Barriers Score (percentile)`,
+    barriers_flag = `Greater than or equal to the 90th percentile for DOT transit barriers and is low income?`,
+    traffic_pct   = `Traffic proximity and volume (percentile)`,
+    diabetes      = `Diagnosed diabetes among adults aged greater than or equal to 18 years`,
+    over_64       = `Percent age over 64`,
+    unemployment  = `Unemployment (percent)`
+  ) %>%
+  filter(pop > 0) %>%
+  mutate(diabetes = diabetes / 100,   # 70–4420 to 0.7–44.2% of adults
+         poverty  = poverty * 100,    # 0–1 to 0–100
+         over_64  = over_64 * 100)    # 0–1 to 0–100
+
+df_trans %>%
+  mutate(
+    barrier_group = cut(barriers_pct, c(0, 25, 50, 75, 90, 100))
+    ) %>%
+  group_by(barrier_group) %>%
+  summarize(avg_diabetes = mean(diabetes, na.rm = TRUE), tracts = n())
+
+model_trans <-
+  glm(
+    data = df_trans,
+    diabetes ~ barriers_pct + poverty + over_64 + state,
+    )
+tidy(model_trans) %>%
+  filter(!str_starts(term, "state"))
+```
+
