@@ -240,7 +240,7 @@ df_criteria_correlation %>%
 
 This graph shows the average number of criteria for all the county tracts with a specific criteria. We were surprised to see that county tracts with diabetes have the highest average number of criteria so we decided to look further into diabetes to see if there were any interesting findings.
 
-## Diabetes
+# Diabetes
 
 ```{r}
 # top 10 variables: linguistic_isolation, diabetes, poverty, housing_burden, unemployment, asthma, low_income, energy_burden, life_expectancy, heart_disease
@@ -319,7 +319,7 @@ heart_disease_fit %>% arrange(desc(estimate))
 
 To see if this average actually meant anything, we fitted models to show how much of an effect diabetes has on each criteria. Diabetes is a top three predictor for poverty, unemployment, energy burden, life expectancy, and heart disease.
 
-### State
+## State
 ```{r diabetes-prep}
 df_diab <-
   df_data %>%
@@ -372,7 +372,7 @@ df_state %>%
 
 Here the percentage of tracts with diabetes are visualized and compared to the national average - many of the states have percentages above the national average.
 
-### Travel barriers
+## Travel barriers
 ```{r diabetes_connection}
 
 df_trans <- df_data %>%
@@ -469,3 +469,5 @@ To the extent possible, report all estimates with confidence / prediction / tole
 - Housing burden - 90% confidence interval
 - Heart disease - 95% confidence interval
 - Linguistic isolation - 90% confidence interval
+
+Since all of these sources of data have 90-95% confidence intervals, we believe this is about the level of confidence we can have in our findings as well.

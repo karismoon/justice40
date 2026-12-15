@@ -6,9 +6,9 @@ Karis, Trevor, Khoi
 - [Data](#data)
 - [EDA](#eda)
 - [Top 10 Analysis](#top-10-analysis)
-  - [Diabetes](#diabetes)
-    - [State](#state)
-    - [Travel barriers](#travel-barriers)
+- [Diabetes](#diabetes)
+  - [State](#state)
+  - [Travel barriers](#travel-barriers)
 - [Uncertainty](#uncertainty)
 
 # Data
@@ -386,7 +386,7 @@ tracts with diabetes have the highest average number of criteria so we
 decided to look further into diabetes to see if there were any
 interesting findings.
 
-## Diabetes
+# Diabetes
 
 ``` r
 # top 10 variables: linguistic_isolation, diabetes, poverty, housing_burden, unemployment, asthma, low_income, energy_burden, life_expectancy, heart_disease
@@ -635,7 +635,7 @@ how much of an effect diabetes has on each criteria. Diabetes is a top
 three predictor for poverty, unemployment, energy burden, life
 expectancy, and heart disease.
 
-### State
+## State
 
 ``` r
 df_diab <-
@@ -715,7 +715,7 @@ Here the percentage of tracts with diabetes are visualized and compared
 to the national average - many of the states have percentages above the
 national average.
 
-### Travel barriers
+## Travel barriers
 
 ``` r
 df_trans <- df_data %>%
@@ -872,3 +872,7 @@ uncertainty are not quantified.
 - Housing burden - 90% confidence interval
 - Heart disease - 95% confidence interval
 - Linguistic isolation - 90% confidence interval
+
+Since all of these sources of data have 90-95% confidence intervals, we
+believe this is about the level of confidence we can have in our
+findings as well.
