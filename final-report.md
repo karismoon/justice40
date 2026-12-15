@@ -875,4 +875,5 @@ uncertainty are not quantified.
 
 Since all of these sources of data have 90-95% confidence intervals, we
 believe this is about the level of confidence we can have in our
-findings as well.
+findings as well. For all of the fitted models, since our sample size is
+so big, the p values are not that meaningful.
